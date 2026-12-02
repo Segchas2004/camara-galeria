@@ -25,7 +25,7 @@ function Boton({ title, onPress, disabled = false, secondary = false }: {
 }
 
 function CamaraApp() {
-  // ref accede a la instancia nativa; los estados actualizan la interfaz.
+  // Referencia para usar los métodos de la cámara.
   const cameraRef = useRef<CameraView | null>(null);
   const actionLock = useRef(false);
   const recordingRef = useRef(false);
@@ -108,7 +108,7 @@ function CamaraApp() {
     if (!cameraRef.current || !ready || recordingRef.current || !bloquear()) return;
     setAviso('');
     try {
-      // La promesa devuelve una URI temporal: todavía no hay entrada en Galería.
+      // La foto todavía es temporal; aún no está en la galería.
       const foto = await cameraRef.current.takePictureAsync({ quality: 0.9 });
       if (!foto?.uri) throw new Error('Captura sin URI');
       setReady(false); setCaptura({ uri: foto.uri, tipo: 'foto' });
@@ -132,7 +132,7 @@ function CamaraApp() {
       }
       if (!cameraRef.current || AppState.currentState !== 'active') return;
       recordingRef.current = true; setSegundos(0); setGrabando(true); setDeteniendo(false);
-      // recordAsync se resuelve cuando stopRecording o maxDuration detiene el video.
+      // Esperar a que se detenga el video para obtener su URI.
       const video = await cameraRef.current.recordAsync({ maxDuration: 30 });
       if (!video?.uri) throw new Error('Video sin URI');
       setReady(false); setCaptura({ uri: video.uri, tipo: 'video' });
@@ -151,7 +151,7 @@ function CamaraApp() {
   async function guardarCaptura() {
     if (!captura || !bloquear()) return;
     try {
-      // Solo escritura: no se solicita acceso de lectura a toda la biblioteca.
+      // Pedir permiso para guardar, sin leer toda la galería.
       const permiso = await MediaLibrary.requestPermissionsAsync(true, []);
       if (!permiso.granted) {
         Alert.alert('Autoriza guardar en la galería', 'Tu captura sigue disponible para revisar o descartar.',
@@ -161,10 +161,10 @@ function CamaraApp() {
           ]);
         return;
       }
-      // Este es el momento en que la captura pasa de caché a recurso persistente.
+      // Guardar la captura en la galería.
       await MediaLibrary.Asset.create(captura.uri);
-      // Si la limpieza falla, la copia de Galería ya está guardada correctamente.
-      try { const file = new File(captura.uri); if (file.exists) file.delete(); } catch { /* La caché la gestiona el SO. */ }
+      // Limpiar el temporal después de guardar la copia.
+      try { const file = new File(captura.uri); if (file.exists) file.delete(); } catch { /* El sistema puede limpiar la caché después. */ }
       setReady(false); setCaptura(null); setAviso('Guardado. Busca tu captura en Fotos o Galería.');
     } catch { Alert.alert('No se pudo guardar', 'La captura se mantiene. Puedes intentarlo otra vez o descartarla.'); }
     finally { desbloquear(); }
@@ -175,7 +175,7 @@ function CamaraApp() {
     try {
       const archivo = new File(captura.uri);
       if (archivo.exists) archivo.delete();
-      // Si delete falla no se sale de revisión ni se afirma que el archivo se borró.
+      // Volver a la cámara solo si el descarte terminó.
       setReady(false); setCaptura(null); setAviso('Captura descartada. No se guardó en la galería.');
     } catch { Alert.alert('No se pudo descartar', 'La captura se mantiene. Vuelve a intentarlo.'); }
     finally { desbloquear(); }
@@ -199,7 +199,7 @@ function CamaraApp() {
     </View>
   </SafeAreaView>;
 
-  // Revisión y cámara son salidas excluyentes: nunca hay dos CameraView activas.
+  // Ocultar la cámara mientras se revisa una captura.
   if (captura) return <SafeAreaView style={s.screen}>{header}
     <View style={s.reviewHeading}><Text style={s.subtitle}>{captura.tipo === 'foto' ? 'Revisar foto' : 'Revisar video'}</Text>
       <Text style={s.pending}>SIN GUARDAR</Text></View>
